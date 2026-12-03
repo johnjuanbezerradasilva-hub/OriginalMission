@@ -12,6 +12,7 @@ typedef void*   (*GetPad_t)(int);
 typedef int     (*GetRef_t)(void*);
 typedef void*   (*GetPedH_t)(int);
 typedef void    (*ReqMdl_t)(int, int);
+typedef void    (*ReqSpec_t)(int, const char*, int);
 typedef void    (*LoadMdls_t)(bool);
 typedef void*   (*PedNew_t)(uint32_t);
 typedef void*   (*CivPedC_t)(void*, int, uint32_t);
@@ -33,7 +34,7 @@ typedef void    (*CtrlFight_t)(void*, void*, int8_t);
 
 static Bool1_t IsAlive, GetMeleeAtk, HornDown;
 static GetPad_t GetPad; static GetRef_t GetPedRef; static GetPedH_t GetPedH;
-static ReqMdl_t ReqModel; static LoadMdls_t LoadModels;
+static ReqMdl_t ReqModel; static ReqSpec_t ReqSpecial; static LoadMdls_t LoadModels;
 static PedNew_t PedNew; static CivPedC_t CivPedC; static WorldAdd_t WorldAdd; static Teleport_t Teleport;
 static SetBlip_t SetCoordBlip; static ClrBlip_t ClearBlip;
 static AddMsgQ_t AddMsgQ; static Help_t SetHelp;
@@ -42,15 +43,13 @@ static TaskNew_t TaskNew; static GoToPt_t GoToStandC; static KillPed_t KillPedC;
 static SetTask_t SetTask; static CtrlFight_t ControlFight;
 static uint32_t* g_timeMs = nullptr;
 static uint8_t *g_cam = nullptr, *g_players = nullptr;
+static void** g_modelPtrs = nullptr;
 
-static const CVector POS_GROVE = {2508.0f, -1670.0f, 13.3f};
+static const CVector POS_GROVE = {2508.0f, -1670.0f, 13.5f};
 static const CVector POS_MEET  = {2285.0f, -1645.0f, 14.8f};
-static const CVector POS_WASH  = {1912.0f, -1776.0f, 13.4f};
+static const CVector POS_WASH  = {1912.0f, -1776.0f, 13.5f};
 static const CVector POS_IND   = {2235.0f, -2215.0f, 13.5f};
 
-// Etapas: 0=ir Grove, 1=Cena1, 2=ir PontoGrove, 3=CenaInfo, 4=ir LavaRapido,
-// 5=Cena2, 6=Perseguir Marcus, 7=Cena3 Dwayne, 8=Luta Dwayne,
-// 9=Cena4 Confissao, 10=Voltar Grove (escolha), 11=Cena5 Final, 12=Concluida
 static int g_step = 0, g_line = 0, g_blip = -1;
 static int g_sweetRef = 0, g_scoutRef = 0, g_marcusRef = 0, g_dwayneRef = 0;
 static bool g_marcusSpared = false, g_playerAtkNow = false, g_wasAtk = false;
@@ -127,11 +126,20 @@ static void GivePrimary(void* p, void* t) {
     if(in && t) SetTask(in + 4, t, 3, false);
 }
 static void* SpawnNpc(int pedType, uint32_t model, const CVector& pos) {
-    ReqModel((int)model, 2); LoadModels(false);
+    if(model == 270) {
+        ReqSpecial(270, "sweet", 2);
+        LoadModels(false);
+        if(!g_modelPtrs[270]) { model = 107; ReqModel(107, 2); LoadModels(false); }
+    } else {
+        ReqModel((int)model, 2);
+        LoadModels(false);
+    }
+    if(!g_modelPtrs[model]) return nullptr;
     void* p = PedNew(0x7CC); if(!p) return nullptr;
     CivPedC(p, pedType, model);
-    Teleport(p, pos, false);
+    *(CVector*)((uint8_t*)p + 4) = pos;
     WorldAdd(p);
+    Teleport(p, pos, false);
     return p;
 }
 static void CutCam(const CVector& camPos, const CVector& lookPos) {
@@ -149,7 +157,6 @@ static bool RunScene(const Line* arr, int count, uint32_t now, const CVector& ca
     return false;
 }
 
-// IA avancada exclusiva para Dwayne na luta corpo a corpo
 DECL_HOOKv(BeHitWhileBlocking, void* self, void* victim, void* attacker, int8_t hitLvl, int8_t a4)
 {
     BeHitWhileBlocking(self, victim, attacker, hitLvl, a4);
@@ -312,6 +319,7 @@ extern "C" void OnModLoad()
     SYM(GetPedRef, GetRef_t, "_ZN6CPools9GetPedRefEP4CPed");
     SYM(GetPedH, GetPedH_t, "_ZN6CPools6GetPedEi");
     SYM(ReqModel, ReqMdl_t, "_ZN10CStreaming12RequestModelEii");
+    SYM(ReqSpecial, ReqSpec_t, "_ZN10CStreaming19RequestSpecialModelEiPKci");
     SYM(LoadModels, LoadMdls_t, "_ZN10CStreaming22LoadAllRequestedModelsEb");
     SYM(PedNew, PedNew_t, "_ZN4CPednwEj");
     SYM(CivPedC, CivPedC_t, "_ZN12CCivilianPedC1E8ePedTypej");
@@ -333,6 +341,7 @@ extern "C" void OnModLoad()
     SYM(g_timeMs, uint32_t*, "_ZN6CTimer22m_snTimeInMillisecondsE");
     SYM(g_cam, uint8_t*, "TheCamera");
     SYM(g_players, uint8_t*, "_ZN6CWorld7PlayersE");
+    SYM(g_modelPtrs, void**, "_ZN10CModelInfo16ms_modelInfoPtrsE");
     HOOKSYM(BeHitWhileBlocking, h, "_ZN16CTaskSimpleFight18BeHitWhileBlockingEP4CPedS1_aa");
     HOOKSYM(ChooseAttackAI, h, "_ZN16CTaskSimpleFight14ChooseAttackAIEP4CPed");
     HOOKSYM(PlayerPed_ProcessControl, h, "_ZN10CPlayerPed14ProcessControlEv");
