@@ -273,7 +273,7 @@ static void Hook_CamProc(void* cam) {
     *(Vec3*)((uintptr_t)cam + 0x18C) = Norm(Cross(right, front));
 }
 
-#define SYM(var, name) *(void**)&(var) = aml->GetSym(h, name)
+#define SYM(var, name) *(void**)&(var) = (void*)aml->GetSym(h, name)
 
 extern "C" void OnModLoad() {
     void* h = (void*)aml->GetLib("libGTASA.so");
@@ -306,8 +306,8 @@ extern "C" void OnModLoad() {
     SYM(pStreamInfo, "_ZN10CStreaming16ms_aInfoForModelE");
     SYM(pGangWarMission, "_ZN9CGangWars19bIsPlayerOnAMissionE");
 
-    if (void* p = aml->GetSym(h, "_ZN10CPlayerPed14ProcessControlEv"))
+    if (void* p = (void*)aml->GetSym(h, "_ZN10CPlayerPed14ProcessControlEv"))
         aml->Hook(p, (void*)Hook_PlayerProc, (void**)&orig_PlayerProc);
-    if (void* c = aml->GetSym(h, "_ZN4CCam7ProcessEv"))
+    if (void* c = (void*)aml->GetSym(h, "_ZN4CCam7ProcessEv"))
         aml->Hook(c, (void*)Hook_CamProc, (void**)&orig_CamProc);
 }
